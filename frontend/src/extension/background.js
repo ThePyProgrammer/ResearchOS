@@ -1,5 +1,8 @@
 import { DEFAULT_SETTINGS, importRequest, itemUrl, normalizeBase } from './core'
 import { requestApi } from './api'
+import { getContextCapture, listenForContextMenus } from './contextMenu'
+
+listenForContextMenus()
 
 let activeSave = false
 
@@ -85,6 +88,7 @@ export async function handleMessage(message) {
       return { ...state, settings: await settings() }
     }
     case 'CONNECT': return connect(message.settings)
+    case 'GET_CONTEXT_CAPTURE': return getContextCapture(message.id)
     case 'LIBRARIES': return librariesFor(await settings())
     case 'SAVE': return saveItem(message)
     default: throw new Error('Unknown ResearchOS extension command.')
