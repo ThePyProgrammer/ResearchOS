@@ -15,6 +15,7 @@ These screenshots show the actual popup running in Chromium with a local demo ba
 | Capability | Current behavior |
 | --- | --- |
 | Capture the current page | Prefills from the active tab's URL, selected identifier, or explicit scholarly metadata. |
+| Capture with a right-click | Opens the same capture UI in a small window for the clicked page, link, or selected identifier; waits for you to confirm Save. |
 | Paste an identifier | Accepts DOIs, arXiv IDs, and HTTP/HTTPS URLs independently of the current page. |
 | Choose an item type | Automatically detects papers, websites, and GitHub repositories, with manual type overrides. |
 | Choose a destination | Saves new items to Inbox in the selected ResearchOS library. |
@@ -48,6 +49,9 @@ Rebuild and click **Reload** on `chrome://extensions` after changing the source.
 ## Capturing research
 
 - Click the toolbar icon or press **Alt+Shift+S** to open the popup. Customize the shortcut at `chrome://extensions/shortcuts`.
+- Right-click a web page, link, or selected DOI/arXiv identifier/URL and choose **Save to ResearchOS**. A small capture window shows that target and your last saved library. Review it and click **Save to Inbox**; opening the window does not import anything automatically.
+- Right-clicked links and selections take precedence over the containing page. Invalid selections stay in the input with an explanation so you can correct them. Page captures can use scholarly metadata, including metadata inside a clicked frame where Chrome allows access.
+- Each right-click capture has its own temporary target, so opening another capture does not replace one you are reviewing. Closing the capture window clears that target; browser restart or extension reload clears all temporary targets. A capture window restored after that asks you to capture again.
 - The extension uses the current page's URL and explicit scholarly metadata such as `citation_doi`. A selected DOI, arXiv identifier, or URL takes precedence.
 - Paste an identifier or URL to save something other than the current page.
 - **Auto** recognizes DOI/arXiv, OpenReview, Zenodo, PDF and GitHub links. Use **Paper** for publisher pages without scholarly metadata, **Website** to keep a page as a website, or **GitHub** for a repository. Chrome-internal pages and local files cannot be captured; paste a public identifier instead.
@@ -61,7 +65,7 @@ The backend writes to the same Supabase database configured for your ResearchOS 
 
 The extension follows this repository's current unauthenticated backend API. Deployments behind an additional sign-in proxy or custom token authentication need a corresponding authentication integration; this extension does not copy browser sessions or store database keys.
 
-Required permissions are `activeTab`, `scripting`, and `storage`. Page metadata is read only when opening the popup. Server access is requested for the configured hostname on connection; Chrome host permissions cover that host's ports, but fetches use the exact configured URL. No permanent access to every page, browsing history, third-party fonts, or analytics is requested. Only the identifier/URL and library ID are sent to ResearchOS. The backend's usual metadata and AI behavior still applies.
+Required permissions are `activeTab`, `scripting`, `storage`, and `contextMenus`. Page metadata is read only when you open the toolbar popup or choose to capture a page from the context menu. Link/selection captures use the explicit target without reading the containing page's metadata. Temporary right-click targets live in extension session storage and are removed when their capture window closes. Server access is requested for the configured hostname on connection; Chrome host permissions cover that host's ports, but fetches use the exact configured URL. No permanent access to every page, browsing history, third-party fonts, or analytics is requested. Only the identifier/URL and library ID are sent to ResearchOS. The backend's usual metadata and AI behavior still applies.
 
 If a request loses its connection, times out, or the browser stops during a save, the result may be uncertain even if ResearchOS completed the import. Check Inbox before retrying. The extension never automatically replays a write. Requests time out after 25 seconds to respect Chrome's service-worker fetch limit.
 
@@ -71,7 +75,6 @@ These are ideas for later work, not capabilities included in this release. The o
 
 | Addition | What it would enable | Implementation considerations |
 | --- | --- | --- |
-| Right-click capture | Save a page, link, or selected DOI from Chrome's context menu. | Add the context-menu permission and reuse detection and import handling. |
 | Collections, tags, and capture notes | File an item and record why it matters while saving. | Load library-scoped collections and define how annotations apply to existing duplicates. |
 | Batch capture | Import selected tabs, bookmarks, or a pasted list of identifiers. | Show per-item progress, cancellation, duplicate review, and rate limits. |
 | PDF attachment upload | Upload a local or already-open PDF when a DOI or public paper link is unavailable. | Use the app's PDF metadata and upload flow, with explicit file selection and size limits. |
@@ -93,6 +96,6 @@ npx playwright install chromium
 npm run test:extension
 ```
 
-The browser test loads a disposable copy of the built Manifest V3 extension in Chromium and uses a local mock API, without contacting your database. It grants only the mock server's host in that disposable copy, since headless Chromium cannot display Chrome's native optional-permission prompt. It verifies service-worker imports for all three item types, library selection, duplicate handling, real script injection, theme persistence, and light/dark screenshots. The shipped manifest retains optional server access only. Browser output is under `frontend/test-results/extension`.
+The browser test loads a disposable copy of the built Manifest V3 extension in Chromium and uses a local mock API, without contacting your database. It grants only the mock server's host in that disposable copy, since headless Chromium cannot display Chrome's native optional-permission prompt. It verifies service-worker imports for all three item types, library selection, duplicate handling, real script injection, theme persistence, and light/dark screenshots. It also checks menu registration and capture-window/session handoff for page, link, and selection intents, including explicit save confirmation and cleanup. Context-menu event handling and target extraction are covered by unit tests rather than automating Chrome's native menu. The shipped manifest retains optional server access only. Browser output is under `frontend/test-results/extension`.
 
 Chrome references: [host permissions and network requests](https://developer.chrome.com/docs/extensions/develop/concepts/network-requests), [runtime permission requests](https://developer.chrome.com/docs/extensions/reference/api/permissions), and [service worker lifecycle](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle).
