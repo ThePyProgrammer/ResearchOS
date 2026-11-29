@@ -144,6 +144,10 @@ Open [http://localhost:5173](http://localhost:5173). See [docs/getting-started.m
 
 ## Documentation
 
+### Chrome extension
+
+Capture papers, DOIs, websites, and GitHub repositories into Inbox from Chrome, with the same ResearchOS colors and light/dark/system themes. See [build and installation instructions](frontend/extension/README.md).
+
 Detailed documentation lives in [`docs/`](docs/README.md):
 
 | Section | What's covered |
