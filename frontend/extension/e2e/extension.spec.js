@@ -127,6 +127,12 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
       await expect(captureWindow.getByLabel('Save to library')).toHaveValue('lib_2')
       await expect(captureWindow.getByText(reason)).toBeVisible()
       expect(imported.length).toBe(previousImports)
+      if (contextType === 'link') {
+        for (const theme of ['light', 'dark']) {
+          await captureWindow.getByLabel('Color theme').selectOption(theme)
+          await captureWindow.locator('#root').screenshot({ path: testInfo.outputPath(`context-capture-${theme}.png`), animations: 'disabled' })
+        }
+      }
       await captureWindow.getByRole('button', { name: 'Save to Inbox', exact: true }).click()
       await expect(captureWindow.getByText('Saved to Inbox', { exact: true })).toBeVisible()
       expect(imported.at(-1)).toEqual({
