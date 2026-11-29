@@ -2,6 +2,31 @@
 
 Save papers, DOIs, arXiv IDs, websites, and GitHub repositories to a ResearchOS library's **Inbox**, using the same imports and duplicate detection as Quick Add in the app. The popup shares the app's Tailwind color palette and theme provider, with light, dark, and system modes.
 
+## Preview
+
+These screenshots show the actual popup running in Chromium with a local demo backend. They use test identifiers and library names rather than private library data.
+
+| Light mode | Dark mode |
+| --- | --- |
+| ![ResearchOS capture popup in light mode](screenshots/popup-light.png) | ![ResearchOS capture popup in dark mode](screenshots/popup-dark.png) |
+
+## Capabilities
+
+| Capability | Current behavior |
+| --- | --- |
+| Capture the current page | Prefills from the active tab's URL, selected identifier, or explicit scholarly metadata. |
+| Paste an identifier | Accepts DOIs, arXiv IDs, and HTTP/HTTPS URLs independently of the current page. |
+| Choose an item type | Automatically detects papers, websites, and GitHub repositories, with manual type overrides. |
+| Choose a destination | Saves new items to Inbox in the selected ResearchOS library. |
+| Fetch metadata | Uses the existing backend import endpoints, including their normal metadata lookup and paper PDF download behavior where supported. |
+| Handle duplicates | Shows the existing item without resetting its reading status; website and repository checks respect the selected library. |
+| Save in the background | Continues normal imports after the popup closes, persists results, and avoids automatically replaying uncertain writes. |
+| Revisit saved items | Opens an imported item in ResearchOS and shows the latest three of five locally stored recent captures. |
+| Match the app | Reuses the app's palette and theme provider, with independently persisted light, dark, and system preferences. |
+| Connect to a workspace | Supports a configured local or hosted backend and app URL; requests Chrome host access when connecting. |
+
+This is an unpacked Chrome extension that depends on a running ResearchOS backend. It saves through the app's existing import pipeline; it does not add full-page archival, local PDF upload, offline sync, or authentication for protected deployments. Toolbar badges do not persist while browsing unrelated pages.
+
 ## Build and install
 
 From the repository root:
@@ -39,6 +64,25 @@ The extension follows this repository's current unauthenticated backend API. Dep
 Required permissions are `activeTab`, `scripting`, and `storage`. Page metadata is read only when opening the popup. Server access is requested for the configured hostname on connection; Chrome host permissions cover that host's ports, but fetches use the exact configured URL. No permanent access to every page, browsing history, third-party fonts, or analytics is requested. Only the identifier/URL and library ID are sent to ResearchOS. The backend's usual metadata and AI behavior still applies.
 
 If a request loses its connection, times out, or the browser stops during a save, the result may be uncertain even if ResearchOS completed the import. Check Inbox before retrying. The extension never automatically replays a write. Requests time out after 25 seconds to respect Chrome's service-worker fetch limit.
+
+## Potential future additions
+
+These are ideas for later work, not capabilities included in this release. The order groups related changes rather than committing to a delivery schedule.
+
+| Addition | What it would enable | Implementation considerations |
+| --- | --- | --- |
+| Right-click capture | Save a page, link, or selected DOI from Chrome's context menu. | Add the context-menu permission and reuse detection and import handling. |
+| Collections, tags, and capture notes | File an item and record why it matters while saving. | Load library-scoped collections and define how annotations apply to existing duplicates. |
+| Batch capture | Import selected tabs, bookmarks, or a pasted list of identifiers. | Show per-item progress, cancellation, duplicate review, and rate limits. |
+| PDF attachment upload | Upload a local or already-open PDF when a DOI or public paper link is unavailable. | Use the app's PDF metadata and upload flow, with explicit file selection and size limits. |
+| Offline capture queue | Keep unsent captures until the backend is available. | Add server-side idempotency or reconciliation before automatically retrying writes. |
+| Full-page snapshots and highlights | Preserve article text, selections, and source context alongside an item. | Define storage, provenance, and a user-approved page-content capture flow. |
+| Authentication and workspace profiles | Connect to protected deployments and switch between multiple servers. | Integrate the deployment's auth flow, isolate credentials and history, and support sign-out. |
+| Site-specific paper detection | Improve capture from more publisher layouts and richer scholarly metadata. | Add focused adapters and fixtures; keep DOI extraction tied to the actual article. |
+| Contextual saved state | Indicate whether the current page is already in the selected library. | Use a read-only lookup, URL/DOI normalization, and library-specific state; never reuse the last import's status globally. |
+| Better long-running import progress | Follow slow metadata/PDF imports and recover across browser restarts. | Introduce backend import jobs and status polling rather than extending a single POST indefinitely. |
+| Firefox and Edge packages | Make capture available in other browsers. | Verify browser API, Manifest V3, permissions, and packaging compatibility separately. |
+| Store distribution and release archives | Install updates without rebuilding or loading the folder manually. | Prepare a privacy disclosure, versioned artifacts, signing, and a release process. |
 
 ## Validation
 
