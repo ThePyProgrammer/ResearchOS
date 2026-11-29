@@ -73,7 +73,7 @@ async def import_github_repo(data: GitHubRepoImportRequest):
         raise HTTPException(status_code=422, detail="Could not parse GitHub repository URL")
     canonical_url = f"https://github.com/{m.group(1)}/{m.group(2)}"
 
-    existing = github_repo_service.get_github_repo_by_url(canonical_url)
+    existing = github_repo_service.get_github_repo_by_url(canonical_url, library_id=data.library_id)
     if existing:
         return JSONResponse(
             {**existing.model_dump(by_alias=True), "already_exists": True},

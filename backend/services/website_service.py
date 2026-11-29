@@ -38,8 +38,11 @@ def get_website(website_id: str) -> Optional[Website]:
     return Website.model_validate(result.data[0])
 
 
-def get_website_by_url(url: str) -> Optional[Website]:
-    result = get_client().table(_TABLE).select("*").eq("url", url).execute()
+def get_website_by_url(url: str, library_id: Optional[str] = None) -> Optional[Website]:
+    query = get_client().table(_TABLE).select("*").eq("url", url)
+    if library_id:
+        query = query.eq("library_id", library_id)
+    result = query.execute()
     if not result.data:
         return None
     return Website.model_validate(result.data[0])
