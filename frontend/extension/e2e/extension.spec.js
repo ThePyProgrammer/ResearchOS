@@ -120,12 +120,16 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
         const window = await chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?capture=${id}`), type: 'popup', width: 420, height: 680 })
         await chrome.storage.session.set({ [key]: { ...capture, windowId: window.id } })
         return id
-      }, { context: contextType, identifier, page: { title: identifier }, source: { type, identifier, reason }, error: '' })
+      }, { context: contextType, identifier, page: { title: identifier }, source: {
+        type, identifier, reason,
+        buttonLabel: { page: 'Use this page', link: 'Use this link', selection: 'Use this selection' }[contextType],
+      }, error: '' })
       const captureWindow = await opened
       await expect(captureWindow.getByRole('heading', { name: 'Save to Inbox' })).toBeVisible()
       await expect(captureWindow.getByLabel('DOI, arXiv ID, or URL')).toHaveValue(identifier)
       await expect(captureWindow.getByLabel('Save to library')).toHaveValue('lib_2')
       await expect(captureWindow.getByText(reason)).toBeVisible()
+      await expect(captureWindow.getByRole('button', { name: { page: 'Use this page', link: 'Use this link', selection: 'Use this selection' }[contextType] })).toBeVisible()
       expect(imported.length).toBe(previousImports)
       if (contextType === 'link') {
         for (const theme of ['light', 'dark']) {
