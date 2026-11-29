@@ -14,7 +14,9 @@ async function load() {
 beforeEach(() => {
   stored = { settings: { ...DEFAULT_SETTINGS, connected: true, libraryId: library.id } }
   chromeMock = {
-    runtime: { id: 'extension-id', getURL: path => `chrome-extension://extension-id/${path}`, onMessage: { addListener: vi.fn() } },
+    runtime: { id: 'extension-id', getURL: path => `chrome-extension://extension-id/${path}`, onMessage: { addListener: vi.fn() }, onInstalled: { addListener: vi.fn() } },
+    contextMenus: { onClicked: { addListener: vi.fn() } },
+    windows: { onRemoved: { addListener: vi.fn() } },
     permissions: { contains: vi.fn(async () => true) },
     storage: { local: {
       get: vi.fn(async keys => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map(key => [key, structuredClone(stored[key])]))),
