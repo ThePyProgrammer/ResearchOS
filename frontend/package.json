@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "pretest:extension": "npm run build:extension",
+    "test:extension": "playwright test --config playwright.extension.config.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
