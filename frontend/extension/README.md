@@ -10,6 +10,12 @@ These screenshots show the actual popup running in Chromium with a local demo ba
 | --- | --- |
 | ![ResearchOS capture popup in light mode](screenshots/popup-light.png) | ![ResearchOS capture popup in dark mode](screenshots/popup-dark.png) |
 
+Right-click capture opens a separate window with the clicked target and destination library ready for confirmation:
+
+| Light mode | Dark mode |
+| --- | --- |
+| ![Right-clicked link capture window in light mode](screenshots/context-capture-light.png) | ![Right-clicked link capture window in dark mode](screenshots/context-capture-dark.png) |
+
 ## Capabilities
 
 | Capability | Current behavior |
