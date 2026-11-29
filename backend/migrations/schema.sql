@@ -117,7 +117,9 @@ CREATE TABLE IF NOT EXISTS github_repos (
     item_type       TEXT NOT NULL DEFAULT 'github_repo'
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_url       ON github_repos (url);
+DROP INDEX IF EXISTS idx_github_repos_url;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_library_url ON github_repos (library_id, url) WHERE library_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_github_repos_unscoped_url ON github_repos (url) WHERE library_id IS NULL;
 CREATE        INDEX IF NOT EXISTS idx_github_repos_library   ON github_repos (library_id);
 CREATE        INDEX IF NOT EXISTS idx_github_repos_status    ON github_repos (status);
 CREATE        INDEX IF NOT EXISTS idx_github_repos_published ON github_repos (published_date);

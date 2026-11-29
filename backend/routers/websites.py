@@ -67,7 +67,7 @@ async def import_website(data: WebsiteImportRequest):
         raise HTTPException(status_code=422, detail="url must start with http:// or https://")
 
     # Deduplicate by URL
-    existing = website_service.get_website_by_url(url)
+    existing = website_service.get_website_by_url(url, library_id=data.library_id)
     if existing:
         return JSONResponse(
             {**existing.model_dump(by_alias=True), "already_exists": True},

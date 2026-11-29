@@ -1,0 +1,23 @@
+@config "../../extension/tailwind.config.cjs";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { width: 400px; margin: 0; font-family: Inter, system-ui, sans-serif; background: rgb(var(--surface)); }
+  button, input, select, textarea { font: inherit; }
+  button, a, select, input, textarea { outline-offset: 3px; }
+  :focus-visible { outline: 2px solid #3b82f6; }
+  input::placeholder, textarea::placeholder { color: rgb(var(--fg-slate-400)); }
+  ::selection { background: rgb(var(--bg-blue-300) / .5); }
+}
+
+@layer components {
+  .field { @apply w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60; }
+  .primary { @apply flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-xs font-medium text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50; }
+  .spinner { @apply inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent; }
+}
+
+/* Radio inputs stay keyboard accessible and expose focus on their visible label. */
+label:has(input[type='radio']:focus-visible) { outline: 2px solid #3b82f6; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

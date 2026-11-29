@@ -39,8 +39,11 @@ def get_github_repo(repo_id: str) -> Optional[GitHubRepo]:
     return GitHubRepo.model_validate(result.data[0])
 
 
-def get_github_repo_by_url(url: str) -> Optional[GitHubRepo]:
-    result = get_client().table(_TABLE).select("*").eq("url", url).execute()
+def get_github_repo_by_url(url: str, library_id: Optional[str] = None) -> Optional[GitHubRepo]:
+    query = get_client().table(_TABLE).select("*").eq("url", url)
+    if library_id:
+        query = query.eq("library_id", library_id)
+    result = query.execute()
     if not result.data:
         return None
     return GitHubRepo.model_validate(result.data[0])

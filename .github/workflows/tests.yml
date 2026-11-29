@@ -17,6 +17,8 @@ jobs:
         run: npm install --prefix backend/data/citation-validation --no-audit --no-fund --ignore-scripts @electric-sql/pglite@0.5.14
       - name: Verify citation migration and transactions
         run: node backend/tests/run_citation_sql.mjs
+      - name: Verify library-scoped import uniqueness
+        run: node backend/tests/run_import_scope_sql.mjs
 
   backend:
     runs-on: ubuntu-latest
@@ -56,6 +58,8 @@ jobs:
         run: npm run test:run
       - name: Build frontend
         run: npm run build
+      - name: Build Chrome extension
+        run: npm run build:extension
 
   e2e:
     runs-on: ubuntu-24.04
@@ -83,3 +87,6 @@ jobs:
       - name: Run E2E smoke tests
         timeout-minutes: 8
         run: npm run test:e2e
+      - name: Test unpacked Chrome extension
+        timeout-minutes: 3
+        run: npm run test:extension
