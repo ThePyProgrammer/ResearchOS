@@ -100,6 +100,52 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
     await expect(popup.getByRole('heading', { name: 'Save to Inbox' })).toBeVisible()
     await expect(popup.getByLabel('Save to library')).toHaveValue('lib_2')
     await expect(popup.getByLabel('Color theme')).toHaveValue('dark')
+
+    // Context-menu event handling and target extraction are covered in contextMenu.test.
+    // Here exercise the browser/session/window handoff with each resulting intent.
+    await worker.evaluate(async () => {
+      await chrome.contextMenus.update('researchos-save-to-inbox', { title: 'Save to ResearchOS' })
+    })
+    for (const [contextType, identifier, type, reason] of [
+      ['selection', '10.1000/context-selection', 'paper', 'Selected text'],
+      ['link', 'https://example.org/linked-article', 'website', 'Right-clicked link'],
+      ['page', '10.1000/context-page', 'paper', 'Current page'],
+    ]) {
+      const previousImports = imported.length
+      const opened = context.waitForEvent('page')
+      const captureId = await worker.evaluate(async capture => {
+        const id = crypto.randomUUID()
+        const key = `researchos.contextCapture.${id}`
+        await chrome.storage.session.set({ [key]: capture })
+        const window = await chrome.windows.create({ url: chrome.runtime.getURL(`popup.html?capture=${id}`), type: 'popup', width: 420, height: 680 })
+        await chrome.storage.session.set({ [key]: { ...capture, windowId: window.id } })
+        return id
+      }, { context: contextType, identifier, page: { title: identifier }, source: {
+        type, identifier, reason,
+        buttonLabel: { page: 'Use this page', link: 'Use this link', selection: 'Use this selection' }[contextType],
+      }, error: '' })
+      const captureWindow = await opened
+      await expect(captureWindow.getByRole('heading', { name: 'Save to Inbox' })).toBeVisible()
+      await expect(captureWindow.getByLabel('DOI, arXiv ID, or URL')).toHaveValue(identifier)
+      await expect(captureWindow.getByLabel('Save to library')).toHaveValue('lib_2')
+      await expect(captureWindow.getByText(reason)).toBeVisible()
+      await expect(captureWindow.getByRole('button', { name: { page: 'Use this page', link: 'Use this link', selection: 'Use this selection' }[contextType] })).toBeVisible()
+      expect(imported.length).toBe(previousImports)
+      if (contextType === 'link') {
+        for (const theme of ['light', 'dark']) {
+          await captureWindow.getByLabel('Color theme').selectOption(theme)
+          await captureWindow.locator('#root').screenshot({ path: testInfo.outputPath(`context-capture-${theme}.png`), animations: 'disabled' })
+        }
+      }
+      await captureWindow.getByRole('button', { name: 'Save to Inbox', exact: true }).click()
+      await expect(captureWindow.getByText('Saved to Inbox', { exact: true })).toBeVisible()
+      expect(imported.at(-1)).toEqual({
+        path: type === 'paper' ? '/api/papers/import' : '/api/websites/import',
+        body: { [type === 'paper' ? 'identifier' : 'url']: identifier, library_id: 'lib_2' },
+      })
+      await captureWindow.close()
+      await expect.poll(() => worker.evaluate(async id => (await chrome.storage.session.get(`researchos.contextCapture.${id}`))[`researchos.contextCapture.${id}`], captureId)).toBeUndefined()
+    }
     expect(errors).toEqual([])
   } finally {
     await context?.close()

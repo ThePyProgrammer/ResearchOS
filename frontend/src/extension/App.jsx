@@ -101,21 +101,30 @@ export default function App() {
     let alive = true
     async function start() {
       try {
-        const [state, currentPage] = await Promise.all([command('GET_STATE'), captureActivePage().catch(() => null)])
+        const captureId = new URLSearchParams(window.location.search).get('capture')
+        const captureRequest = captureId !== null
+          ? command('GET_CONTEXT_CAPTURE', { id: captureId }).catch(err => ({ identifier: '', error: err.message }))
+          : captureActivePage().then(currentPage => ({
+            page: currentPage,
+            source: currentPage ? sourceFromPage(currentPage) : null,
+          })).catch(() => ({}))
+        const [state, capture] = await Promise.all([command('GET_STATE'), captureRequest])
         if (!alive) return
         setSettings(state.settings)
         setLibraryId(state.settings.libraryId)
         setRecent(state.recent || [])
-        const source = currentPage ? sourceFromPage(currentPage) : null
-        setPage(currentPage)
+        const source = capture.source
+        setPage(capture.page)
         setPageSource(source)
-        if (state.job?.status === 'saving') {
+        if (capture.error) setError(capture.error)
+        if (state.job?.status === 'saving' && captureId === null) {
           setIdentifier(state.job.identifier)
           setLibraryId(state.job.libraryId)
           setJob(state.job)
         } else {
-          setIdentifier(source?.identifier || '')
-          if (state.job && (['error', 'uncertain'].includes(state.job.status) || state.job.identifier === source?.identifier)) setJob(state.job)
+          setIdentifier(capture.identifier ?? source?.identifier ?? '')
+          if (state.job && (state.job.status === 'saving' || state.job.identifier === (capture.identifier ?? source?.identifier) ||
+            (captureId === null && ['error', 'uncertain'].includes(state.job.status)))) setJob(state.job)
         }
         if (state.settings.connected) {
           try {
@@ -183,7 +192,7 @@ export default function App() {
         <div><h1 className="text-lg font-semibold tracking-tight text-slate-900">Save to Inbox</h1><p className="mt-1 text-xs text-slate-500">Keep a paper, a page, or your next idea.</p></div>
         {pageSource && <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
           <span className={`mt-0.5 rounded-lg p-2 ${TYPE_META[pageSource.type].bg} ${TYPE_META[pageSource.type].color}`}><Icon name={TYPE_META[pageSource.type].icon} /></span>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{pageSource.reason}</p><p className="mt-1 line-clamp-2 break-words text-xs font-medium leading-relaxed text-slate-800">{page?.title || pageSource.identifier}</p><button className="mt-1 text-[11px] font-medium text-blue-600 hover:underline disabled:opacity-50" disabled={busy} onClick={() => { editIdentifier(pageSource.identifier); setMode('auto') }}>Use this page</button></div>
+          <div className="min-w-0 flex-1"><p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">{pageSource.reason}</p><p className="mt-1 line-clamp-2 break-words text-xs font-medium leading-relaxed text-slate-800">{page?.title || pageSource.identifier}</p><button className="mt-1 text-[11px] font-medium text-blue-600 hover:underline disabled:opacity-50" disabled={busy} onClick={() => { editIdentifier(pageSource.identifier); setMode('auto') }}>{pageSource.buttonLabel || 'Use this page'}</button></div>
         </div>}
         <form onSubmit={save} className="space-y-4" aria-label="Save to Inbox">
           <div>
