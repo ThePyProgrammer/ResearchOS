@@ -6,10 +6,10 @@
 |-------------|---------|-------|
 | Python | 3.11+ | Required for backend |
 | uv | latest | Python package manager; replaces pip/venv |
-| Node.js | 18+ | Required for frontend |
+| Node.js | 22.12+ LTS | Required for frontend |
 | npm | bundled with Node | |
 | Supabase account | — | Free tier works; provides PostgreSQL + Storage |
-| OpenAI API key | — | Used for AI features |
+| OpenAI API key | — | Optional, enables AI features |
 
 Install uv: https://docs.astral.sh/uv/getting-started/installation/
 
@@ -86,7 +86,15 @@ npm install
 
 ## Step 4: Run the Application
 
-Run the backend and frontend in separate terminals.
+From the repository root, run both development servers in one terminal.
+
+```bash
+node dev.mjs
+```
+
+Open http://localhost:5173. The API docs are at http://127.0.0.1:8000/docs. Press Ctrl+C to stop both servers.
+
+You can also run each service in its own terminal.
 
 ### Backend (port 8000)
 
@@ -137,8 +145,8 @@ After the first run, seed data is not re-inserted (each check is "empty?" before
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OPENAI_API_KEY` | Yes | Used for all LLM features: copilot chat, note generation, metadata extraction, agent workflows, embeddings |
+| `OPENAI_API_KEY` | For AI features | Enables copilot chat, note generation, metadata extraction, agent workflows, and embeddings |
 | `SUPABASE_URL` | Yes | PostgreSQL + Storage endpoint |
 | `SUPABASE_KEY` | Yes | Anon key for client-side Supabase access |
 
-All three must be set in `backend/.env` or in the shell environment before starting the backend. The app calls `python-dotenv` to load `.env` at startup. If a required variable is missing, operations that depend on it will raise a `RuntimeError` with a clear message.
+Set `SUPABASE_URL` and `SUPABASE_KEY` in `backend/.env` or in the shell environment before starting the backend. The app uses `python-dotenv` to load `.env` at startup.

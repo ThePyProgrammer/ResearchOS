@@ -3,7 +3,7 @@
 [![Tests](https://github.com/ThePyProgrammer/researchos/actions/workflows/tests.yml/badge.svg)](https://github.com/prannvat/researchos/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![Node 18+](https://img.shields.io/badge/node-18+-green.svg)](https://nodejs.org/)
+[![Node 22.12+](https://img.shields.io/badge/node-22.12+-green.svg)](https://nodejs.org/)
 
 An AI-powered research operating system that merges a Zotero-like reference manager with a multi-agent workflow engine. Agents read from and write back to a shared knowledge library with full provenance.
 
@@ -127,20 +127,17 @@ An AI-powered research operating system that merges a Zotero-like reference mana
 
 ## Quick Start
 
+Install Node.js 22.12 or a newer LTS release and [uv](https://docs.astral.sh/uv/getting-started/installation/). Copy `backend/.env.example` to `backend/.env` if the file doesn't exist, then set `SUPABASE_URL` and `SUPABASE_KEY`. Set `OPENAI_API_KEY` to enable AI features. For a new Supabase project, run `backend/migrations/schema.sql` in the Supabase SQL editor.
+
+From the repository root, install the locked dependencies and start both services.
+
 ```bash
-# 1. Set up environment
-cp backend/.env.example backend/.env  # Add OPENAI_API_KEY, SUPABASE_URL, SUPABASE_KEY
-
-# 2. Database — run backend/migrations/schema.sql in the Supabase SQL editor
-
-# 3. Backend (port 8000)
-cd backend && uv sync && uv run uvicorn app:app --reload --port 8000
-
-# 4. Frontend (port 5173)
-cd frontend && npm install && npm run dev
+uv sync --project backend --locked
+npm ci --prefix frontend
+node dev.mjs
 ```
 
-Open [http://localhost:5173](http://localhost:5173). See [docs/getting-started.md](docs/getting-started.md) for full setup details.
+After setup, run `node dev.mjs` from the repository root to start both services. Open [http://localhost:5173](http://localhost:5173) and press Ctrl+C in the terminal to stop both servers. See [docs/getting-started.md](docs/getting-started.md) for full setup details.
 
 ## Documentation
 
