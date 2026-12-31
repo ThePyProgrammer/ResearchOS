@@ -187,4 +187,56 @@ describe('extension popup', () => {
     expect(screen.getByRole('button', { name: 'Saving to Inbox…' })).toBeDisabled()
     expect(saved).toBeNull()
   })
+
+  it('loads nested collections on demand and clears selections when changing libraries', async () => {
+    const library2 = { id: 'lib_2', name: 'Other Library' }
+    const sendMessage = chrome.runtime.sendMessage.getMockImplementation()
+    chrome.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'LIBRARIES') return { ok: true, data: [library, library2] }
+      if (message.type === 'COLLECTIONS') return { ok: true, data: message.libraryId === library.id ? [
+        { id: 'parent', name: 'Research' }, { id: 'child', name: 'Reading', parentId: 'parent' },
+      ] : [{ id: 'other', name: 'Other collection' }] }
+      return sendMessage(message)
+    })
+    mount()
+    await screen.findByRole('heading', { name: 'Save to Inbox' })
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'COLLECTIONS' }))
+    fireEvent.click(screen.getByRole('button', { name: /Organize/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Research / Reading' }))
+    fireEvent.change(screen.getByLabelText(/Tags/), { target: { value: 'survey, reading' } })
+    fireEvent.change(screen.getByLabelText('Capture note'), { target: { value: 'Remember this' } })
+    fireEvent.change(screen.getByLabelText('Save to library'), { target: { value: library2.id } })
+    expect(await screen.findByRole('checkbox', { name: 'Other collection' })).not.toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: 'Research / Reading' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }))
+    await screen.findByText('Saved to Inbox')
+    expect(saved).toMatchObject({ libraryId: library2.id, annotations: { collectionIds: [], tags: ['survey', 'reading'], note: 'Remember this' } })
+  })
+
+  it('asks before applying annotations to a duplicate and surfaces a retryable partial result', async () => {
+    const sendMessage = chrome.runtime.sendMessage.getMockImplementation()
+    const duplicate = { id: 'job_1', status: 'duplicate', title: 'Existing item', libraryId: library.id,
+      annotationStatus: 'awaiting_confirmation', annotations: [{ kind: 'note', label: 'Capture note', value: 'Important', status: 'pending' }] }
+    chrome.runtime.sendMessage.mockImplementation(async message => {
+      if (message.type === 'SAVE') return { ok: true, data: duplicate }
+      if (message.type === 'COLLECTIONS') return { ok: true, data: [] }
+      if (message.type === 'APPLY_ANNOTATIONS') return { ok: true, data: { ...duplicate, annotationStatus: 'partial', annotations: [{ ...duplicate.annotations[0], status: 'failed', error: 'Server unavailable' }] } }
+      if (message.type === 'RETRY_ANNOTATIONS') return { ok: true, data: { ...duplicate, annotationStatus: 'complete', annotations: [{ ...duplicate.annotations[0], status: 'saved' }] } }
+      return sendMessage(message)
+    })
+    mount()
+    await screen.findByRole('heading', { name: 'Save to Inbox' })
+    fireEvent.click(screen.getByRole('button', { name: /Organize/ }))
+    fireEvent.change(screen.getByLabelText('Capture note'), { target: { value: 'Important' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Inbox' }))
+    await screen.findByText('Already in your library')
+    expect(screen.getByRole('button', { name: 'Save to Inbox' })).toBeDisabled()
+    expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'APPLY_ANNOTATIONS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add annotations to existing item' }))
+    await screen.findByText('Server unavailable')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry failed annotations' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry failed annotations' })).not.toBeInTheDocument())
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: 'RETRY_ANNOTATIONS', jobId: 'job_1' })
+    expect(screen.getByRole('button', { name: 'Save to Inbox' })).toBeEnabled()
+  })
 })

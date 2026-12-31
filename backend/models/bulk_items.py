@@ -19,9 +19,10 @@ class BulkItem(CamelModel):
 
 class BulkItemsRequest(CamelModel):
     items: list[BulkItem] = Field(min_length=1, max_length=100)
-    action: Literal['status', 'add_to_collection', 'delete']
+    action: Literal['status', 'add_to_collection', 'add_tags', 'delete']
     status: Optional[Literal['inbox', 'to-read', 'read']] = None
     collection_id: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    tags: list[str] = Field(default_factory=list)
     library_id: Optional[str] = None
 
     @model_validator(mode='after')
@@ -32,6 +33,10 @@ class BulkItemsRequest(CamelModel):
             raise ValueError('Status is required')
         if self.action == 'add_to_collection' and not self.collection_id:
             raise ValueError('Collection is required')
+        if self.action == 'add_tags':
+            self.tags = list(dict.fromkeys(tag.strip() for tag in self.tags if tag.strip()))
+            if not self.tags:
+                raise ValueError('At least one tag is required')
         return self
 
 
@@ -45,6 +50,7 @@ class BulkItemsResult(CamelModel):
     failed: list[BulkItemFailure] = []
 
 
-class ItemCollections(CamelModel):
+class ItemAnnotations(CamelModel):
     id: str
     collections: list[str] = []
+    tags: list[str] = []

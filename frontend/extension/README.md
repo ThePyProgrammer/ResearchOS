@@ -16,6 +16,10 @@ Right-click capture opens a separate window with the clicked target and destinat
 | --- | --- |
 | ![Right-clicked link capture window in light mode](screenshots/context-capture-light.png) | ![Right-clicked link capture window in dark mode](screenshots/context-capture-dark.png) |
 
+The optional organization section lets you choose collections, tags, and a capture note before submitting:
+
+![Expanded organization fields with a selected nested collection, tags, and a capture note](screenshots/capture-annotations-dark.png)
+
 ## Capabilities
 
 | Capability | Current behavior |
@@ -25,6 +29,7 @@ Right-click capture opens a separate window with the clicked target and destinat
 | Paste an identifier | Accepts DOIs, arXiv IDs, and HTTP/HTTPS URLs independently of the current page. |
 | Choose an item type | Automatically detects papers, websites, and GitHub repositories, with manual type overrides. |
 | Choose a destination | Saves new items to Inbox in the selected ResearchOS library. |
+| Organize while saving | Optionally choose nested collections, add comma-separated tags, and create a capture note. |
 | Fetch metadata | Uses the existing backend import endpoints, including their normal metadata lookup and paper PDF download behavior where supported. |
 | Handle duplicates | Shows the existing item without resetting its reading status; website and repository checks respect the selected library. |
 | Save in the background | Continues normal imports after the popup closes, persists results, and avoids automatically replaying uncertain writes. |
@@ -62,6 +67,9 @@ Rebuild and click **Reload** on `chrome://extensions` after changing the source.
 - Paste an identifier or URL to save something other than the current page.
 - **Auto** recognizes DOI/arXiv, OpenReview, Zenodo, PDF and GitHub links. Use **Paper** for publisher pages without scholarly metadata, **Website** to keep a page as a website, or **GitHub** for a repository. Chrome-internal pages and local files cannot be captured; paste a public identifier instead.
 - Every new item uses the existing backend import endpoint and starts with `status="inbox"`. Existing duplicates retain their reading status. The extension does not move read items back to Inbox.
+- Expand **Organize & add a note** to choose collections in the destination library, add comma-separated tags, or write a short capture note. Collections are refreshed when you change libraries. A capture note becomes a new note attached to the saved item. All fields are optional.
+- For a duplicate, review the requested annotations and choose **Add annotations to existing item** or **Skip annotations**. Tags and collection memberships are additive, and notes are created separately. Existing reading status and notes are preserved.
+- When an import succeeds and an annotation fails, the item remains saved. Choose **Retry failed annotations** to retry the remaining operations, including a capture note whose response was interrupted. Dismiss remaining annotations if you want to move on.
 - Imports run in the extension service worker and normally finish even if the popup closes. Reopen the popup to see the result and recent captures. Import results do not add persistent toolbar badges while browsing other pages.
 - The last five successful imports or duplicate results are stored locally; the popup shows the latest three. Switching to another backend clears that history. Theme preference is stored separately in the extension; its colors match the app, but its preference does not sync to the app's browser tab.
 
@@ -71,9 +79,9 @@ The backend writes to the same Supabase database configured for your ResearchOS 
 
 The extension follows this repository's current unauthenticated backend API. Deployments behind an additional sign-in proxy or custom token authentication need a corresponding authentication integration; this extension does not copy browser sessions or store database keys.
 
-Required permissions are `activeTab`, `scripting`, `storage`, and `contextMenus`. Page metadata is read only when you open the toolbar popup or choose to capture a page from the context menu. Link/selection captures use the explicit target without reading the containing page's metadata. Temporary right-click targets live in extension session storage and are removed when their capture window closes. Server access is requested for the configured hostname on connection; Chrome host permissions cover that host's ports, but fetches use the exact configured URL. No permanent access to every page, browsing history, third-party fonts, or analytics is requested. Only the identifier/URL and library ID are sent to ResearchOS. The backend's usual metadata and AI behavior still applies.
+Required permissions are `activeTab`, `scripting`, `storage`, and `contextMenus`. Page metadata is read only when you open the toolbar popup or choose to capture a page from the context menu. Link/selection captures use the explicit target without reading the containing page's metadata. Temporary right-click targets live in extension session storage and are removed when their capture window closes. Server access is requested for the configured hostname on connection; Chrome host permissions cover that host's ports, but fetches use the exact configured URL. No permanent access to every page, browsing history, third-party fonts, or analytics is requested. ResearchOS receives the identifier/URL, library ID, and any annotations you explicitly choose. Pending annotations are kept locally so they can be retried, and capture note text is cleared from the saved job after success or dismissal. The backend's usual metadata and AI behavior still applies.
 
-If a request loses its connection, times out, or the browser stops during a save, the result may be uncertain even if ResearchOS completed the import. Check Inbox before retrying. The extension never automatically replays a write. Requests time out after 25 seconds to respect Chrome's service-worker fetch limit.
+If a request loses its connection, times out, or the browser stops during a save, the result may be uncertain even if ResearchOS completed the import. Check Inbox before retrying the import. Annotation retries are explicit, use additive metadata operations and a stable note request ID, and never repeat the import. Requests time out after 25 seconds to respect Chrome's service-worker fetch limit.
 
 ## Potential future additions
 
@@ -81,7 +89,6 @@ These are ideas for later work, not capabilities included in this release. The o
 
 | Addition | What it would enable | Implementation considerations |
 | --- | --- | --- |
-| Collections, tags, and capture notes | File an item and record why it matters while saving. | Load library-scoped collections and define how annotations apply to existing duplicates. |
 | Batch capture | Import selected tabs, bookmarks, or a pasted list of identifiers. | Show per-item progress, cancellation, duplicate review, and rate limits. |
 | PDF attachment upload | Upload a local or already-open PDF when a DOI or public paper link is unavailable. | Use the app's PDF metadata and upload flow, with explicit file selection and size limits. |
 | Offline capture queue | Keep unsent captures until the backend is available. | Add server-side idempotency or reconciliation before automatically retrying writes. |

@@ -86,6 +86,31 @@ def test_concurrent_collection_change_is_reported_as_failure(mocker):
     assert result.failed[0].id == 'p_1'
 
 
+def test_add_tags_preserves_existing_tags_and_is_idempotent(mocker):
+    query = setup_db(mocker, [
+        [{'id': 'w_1', 'tags': ['existing']}, {'id': 'w_done', 'tags': ['existing', 'survey', 'reading']}],
+        [{'id': 'w_1'}],
+    ])
+    result = bulk_item_service.mutate_items(BulkItemsRequest(
+        items=[{'id': 'w_1', 'itemType': 'website'}, {'id': 'w_done', 'itemType': 'website'}],
+        action='add_tags', tags=['survey', ' survey ', 'reading'], library_id='lib_1',
+    ))
+    assert result.succeeded_ids == ['w_1', 'w_done']
+    assert not result.failed
+    assert query.eq.call_args_list[0] == mocker.call('library_id', 'lib_1')
+    assert mocker.call('tags', '["existing"]') in query.eq.call_args_list
+    query.update.assert_called_once_with({'tags': ['existing', 'survey', 'reading']})
+
+
+def test_concurrent_tag_change_reports_failure(mocker):
+    setup_db(mocker, [[{'id': 'p_1', 'tags': ['old']}], []])
+    result = bulk_item_service.mutate_items(BulkItemsRequest(
+        items=[{'id': 'p_1'}], action='add_tags', tags=['new'], library_id='lib_1',
+    ))
+    assert result.succeeded_ids == []
+    assert result.failed[0].id == 'p_1'
+
+
 @pytest.mark.parametrize('payload', [
     {'items': [], 'action': 'delete'},
     {'items': [{'id': 'p'}] * 101, 'action': 'delete'},
@@ -93,6 +118,7 @@ def test_concurrent_collection_change_is_reported_as_failure(mocker):
     {'items': [{'id': 'p'}], 'action': 'status'},
     {'items': [{'id': 'p'}], 'action': 'status', 'status': 'invalid'},
     {'items': [{'id': 'p'}], 'action': 'add_to_collection'},
+    {'items': [{'id': 'p'}], 'action': 'add_tags', 'tags': [' ']},
     {'items': [{'id': ' '}], 'action': 'delete'},
 ])
 def test_invalid_batches_are_rejected(client, payload):

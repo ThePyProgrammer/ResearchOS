@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 test('unpacked extension connects, imports all item types, handles duplicates, and persists themes', async ({}, testInfo) => {
   const imported = []
+  const annotations = []
   const libraries = [{ id: 'lib_1', name: 'My Library' }, { id: 'lib_2', name: 'Reading Group' }]
   const server = createServer(async (request, response) => {
     if (request.url === '/article') {
@@ -14,6 +15,21 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
     }
     response.setHeader('Content-Type', 'application/json')
     if (request.url === '/api/libraries') { response.end(JSON.stringify(libraries)); return }
+    if (request.url === '/api/collections?library_id=lib_2') {
+      response.end(JSON.stringify([{ id: 'c_parent', name: 'Research', libraryId: 'lib_2' }, { id: 'c_child', name: 'Reading', parentId: 'c_parent', libraryId: 'lib_2' }]))
+      return
+    }
+    if (request.url === '/api/papers/item_1' && request.method === 'GET') {
+      response.end(JSON.stringify({ id: 'item_1', libraryId: 'lib_2' }))
+      return
+    }
+    if (['/api/batch/items', '/api/papers/item_1/notes'].includes(request.url) && request.method === 'POST') {
+      let body = ''
+      for await (const part of request) body += part
+      annotations.push({ path: request.url, body: JSON.parse(body) })
+      response.end(JSON.stringify(request.url === '/api/batch/items' ? { succeededIds: ['item_1'], failed: [] } : { id: 'note_1' }))
+      return
+    }
     if (/^\/api\/(papers|websites|github-repos)\/import$/.test(request.url) && request.method === 'POST') {
       let body = ''
       for await (const part of request) body += part
@@ -79,13 +95,29 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
     await expect(popup.locator('html')).toHaveClass('dark')
     await expect(popup.locator('body')).toHaveCSS('background-color', 'rgb(30, 30, 30)')
     await popup.screenshot({ path: testInfo.outputPath('popup-dark.png'), animations: 'disabled' })
+    await popup.getByRole('button', { name: /Organize/ }).click()
+    await popup.getByRole('checkbox', { name: 'Research / Reading' }).check()
+    await popup.getByLabel(/Tags/).fill('survey, useful')
+    await popup.getByLabel('Capture note').fill('Compare with current work.')
+    await popup.locator('#root').screenshot({ path: testInfo.outputPath('capture-annotations-dark.png'), animations: 'disabled' })
     await popup.getByRole('button', { name: 'Save to Inbox', exact: true }).click()
     await expect(popup.getByText('Saved to Inbox', { exact: true })).toBeVisible()
     expect(imported[0]).toEqual({ path: '/api/papers/import', body: { identifier: '10.1000/browser-test', library_id: 'lib_2' } })
+    await expect(popup.getByRole('button', { name: 'Save again' })).toBeEnabled()
+    expect(annotations).toEqual([
+      { path: '/api/batch/items', body: { items: [{ id: 'item_1', itemType: 'paper' }], libraryId: 'lib_2', action: 'add_to_collection', collectionId: 'c_child' } },
+      { path: '/api/batch/items', body: { items: [{ id: 'item_1', itemType: 'paper' }], libraryId: 'lib_2', action: 'add_tags', tags: ['survey', 'useful'] } },
+      { path: '/api/papers/item_1/notes', body: { name: 'Capture note', type: 'file', content: '<p>Compare with current work.</p>', clientRequestId: expect.any(String) } },
+    ])
 
+    await popup.getByLabel(/Tags/).fill('follow-up')
     await popup.getByRole('button', { name: 'Save again' }).click()
     await expect(popup.getByText('Already in your library')).toBeVisible()
     await expect(popup.getByText('The existing item and its reading status were kept.')).toBeVisible()
+    expect(annotations).toHaveLength(3)
+    await popup.getByRole('button', { name: 'Add annotations to existing item' }).click()
+    await expect(popup.getByRole('button', { name: 'Save to Inbox', exact: true })).toBeEnabled()
+    expect(annotations.at(-1).body).toMatchObject({ action: 'add_tags', tags: ['follow-up'] })
 
     for (const [identifier, path, normalized] of [
       ['https://example.org/article', '/api/websites/import', 'https://example.org/article'],

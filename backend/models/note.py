@@ -1,4 +1,5 @@
 from typing import Literal, Optional
+from uuid import UUID
 from pydantic import model_validator
 from .canvas import validate_canvas
 from .base import CamelModel
@@ -26,6 +27,7 @@ class NoteCreate(CamelModel):
     parent_id: Optional[str] = None
     type: Literal["file", "folder", "canvas"] = "file"
     content: str = ""
+    client_request_id: Optional[UUID] = None
 
     @model_validator(mode="after")
     def validate_document(self):
