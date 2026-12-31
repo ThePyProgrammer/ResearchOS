@@ -18,6 +18,25 @@
   .spinner { @apply inline-block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent; }
 }
 
+/* Match the app's understated scrollbar inside the collection card. */
+.collection-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.collection-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 8px;
+}
+.collection-scroll::-webkit-scrollbar-thumb {
+  background: rgb(var(--line-slate-300));
+  border-radius: 999px;
+}
+.collection-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--line-slate-400));
+}
+.collection-scroll::-webkit-scrollbar-button {
+  display: none;
+}
+
 /* Radio inputs stay keyboard accessible and expose focus on their visible label. */
 label:has(input[type='radio']:focus-visible) { outline: 2px solid #3b82f6; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

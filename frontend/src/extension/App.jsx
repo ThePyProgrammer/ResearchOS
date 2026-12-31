@@ -74,11 +74,13 @@ function OrganizationFields({ open, onToggle, busy, collectionState, collectionI
         <button type="button" aria-label="Refresh collections" className="absolute -top-4 right-0 text-slate-500 hover:text-blue-600" onClick={onRefresh} disabled={busy || collectionState.loading}><Icon name="refresh" /></button>
         {collectionState.loading ? <p className="mt-2 text-xs text-slate-500">Loading collections…</p> : collectionState.error ?
           <p role="alert" className="mt-2 text-xs text-red-600">{collectionState.error}</p> : collectionState.collections.length ?
-          <div className="mt-2 max-h-36 space-y-1 overflow-y-auto rounded-lg bg-slate-50 p-2">
-            {collectionOptions(collectionState.collections).map(option => <label key={option.id} className="flex items-start gap-2 rounded p-1 text-xs text-slate-700">
-              <input type="checkbox" className="mt-0.5 shrink-0 accent-blue-600" checked={collectionIds.includes(option.id)} onChange={event => { const checked = event.target.checked; onCollections(current => checked ? [...current, option.id] : current.filter(id => id !== option.id)) }} />
-              <span className="break-words">{option.label}</span>
-            </label>)}
+          <div className="mt-2 overflow-hidden rounded-lg bg-slate-50">
+            <div className="collection-scroll max-h-36 space-y-1 overflow-y-auto p-2">
+              {collectionOptions(collectionState.collections).map(option => <label key={option.id} className="flex items-start gap-2 rounded p-1 text-xs text-slate-700">
+                <input type="checkbox" className="mt-0.5 shrink-0 accent-blue-600" checked={collectionIds.includes(option.id)} onChange={event => { const checked = event.target.checked; onCollections(current => checked ? [...current, option.id] : current.filter(id => id !== option.id)) }} />
+                <span className="break-words">{option.label}</span>
+              </label>)}
+            </div>
           </div> : <p className="mt-2 text-xs text-slate-500">No collections in this library.</p>}
         {collectionState.error && collectionIds.length > 0 && <button type="button" className="mt-2 text-xs text-blue-600 hover:underline" onClick={() => onCollections([])}>Clear selected collections</button>}
       </fieldset>

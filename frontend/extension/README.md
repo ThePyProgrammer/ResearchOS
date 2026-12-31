@@ -18,7 +18,9 @@ Right-click capture opens a separate window with the clicked target and destinat
 
 The optional organization section lets you choose collections, tags, and a capture note before submitting:
 
-![Expanded organization fields with a selected nested collection, tags, and a capture note](screenshots/capture-annotations-dark.png)
+| Light mode | Dark mode |
+| --- | --- |
+| ![Expanded organization fields in light mode](screenshots/capture-annotations-light.png) | ![Expanded organization fields in dark mode](screenshots/capture-annotations-dark.png) |
 
 ## Capabilities
 

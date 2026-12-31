@@ -16,7 +16,13 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
     response.setHeader('Content-Type', 'application/json')
     if (request.url === '/api/libraries') { response.end(JSON.stringify(libraries)); return }
     if (request.url === '/api/collections?library_id=lib_2') {
-      response.end(JSON.stringify([{ id: 'c_parent', name: 'Research', libraryId: 'lib_2' }, { id: 'c_child', name: 'Reading', parentId: 'c_parent', libraryId: 'lib_2' }]))
+      response.end(JSON.stringify([
+        { id: 'c_parent', name: 'Research', libraryId: 'lib_2' },
+        { id: 'c_child', name: 'Reading', parentId: 'c_parent', libraryId: 'lib_2' },
+        ...['References', 'Related work', 'Replication', 'Results', 'Surveys', 'Theory', 'Writing'].map((name, index) => ({
+          id: `c_${index}`, name, parentId: 'c_parent', libraryId: 'lib_2',
+        })),
+      ]))
       return
     }
     if (request.url === '/api/papers/item_1' && request.method === 'GET') {
@@ -60,6 +66,7 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
     context = await chromium.launchPersistentContext(testInfo.outputPath('profile'), {
       channel: 'chromium', headless: true,
       viewport: { width: 400, height: 680 },
+      ignoreDefaultArgs: ['--hide-scrollbars'],
       args: [`--disable-extensions-except=${extensionPath}`, `--load-extension=${extensionPath}`],
     })
     let [worker] = context.serviceWorkers()
@@ -97,9 +104,24 @@ test('unpacked extension connects, imports all item types, handles duplicates, a
     await popup.screenshot({ path: testInfo.outputPath('popup-dark.png'), animations: 'disabled' })
     await popup.getByRole('button', { name: /Organize/ }).click()
     await popup.getByRole('checkbox', { name: 'Research / Reading' }).check()
+    const collectionList = popup.locator('.collection-scroll')
+    await expect.poll(() => collectionList.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
+    expect(await collectionList.evaluate(element => getComputedStyle(element, '::-webkit-scrollbar').width)).toBe('6px')
+    expect(await collectionList.evaluate(element => getComputedStyle(element, '::-webkit-scrollbar-thumb').borderRadius)).toBe('999px')
+    await collectionList.evaluate(element => { element.scrollTop = element.scrollHeight })
+    expect(await collectionList.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
+    await collectionList.evaluate(element => { element.scrollTop = 0 })
     await popup.getByLabel(/Tags/).fill('survey, useful')
     await popup.getByLabel('Capture note').fill('Compare with current work.')
+    await collectionList.hover()
+    const darkThumb = await collectionList.evaluate(element => getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor)
     await popup.locator('#root').screenshot({ path: testInfo.outputPath('capture-annotations-dark.png'), animations: 'disabled' })
+    await popup.getByLabel('Color theme').selectOption('light')
+    await expect(popup.locator('html')).not.toHaveClass('dark')
+    expect(await collectionList.evaluate(element => getComputedStyle(element, '::-webkit-scrollbar-thumb').backgroundColor)).not.toBe(darkThumb)
+    await collectionList.hover()
+    await popup.locator('#root').screenshot({ path: testInfo.outputPath('capture-annotations-light.png'), animations: 'disabled' })
+    await popup.getByLabel('Color theme').selectOption('dark')
     await popup.getByRole('button', { name: 'Save to Inbox', exact: true }).click()
     await expect(popup.getByText('Saved to Inbox', { exact: true })).toBeVisible()
     expect(imported[0]).toEqual({ path: '/api/papers/import', body: { identifier: '10.1000/browser-test', library_id: 'lib_2' } })
