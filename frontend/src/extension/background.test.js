@@ -101,3 +101,148 @@ describe('background imports', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 })
+
+describe('capture annotations', () => {
+  const parent = { id: 'c_parent', name: 'Research', libraryId: library.id }
+  const child = { id: 'c_child', name: 'Papers', parentId: parent.id, libraryId: library.id }
+  const other = { id: 'c_other', name: 'Other library', libraryId: 'lib_2' }
+  const capture = {
+    type: 'SAVE', identifier: '10.1000/paper', mode: 'auto', libraryId: library.id,
+    annotations: { collectionIds: [child.id], tags: ['survey', ' survey '], note: 'Why <this> matters & more' },
+  }
+
+  function mockApi({ duplicate = false, failNote = false, failTags = false, missingTarget = false } = {}) {
+    const writes = []
+    fetch.mockImplementation(async (url, opts) => {
+      const path = new URL(url).pathname
+      if (opts.method === 'GET') {
+        if (path === '/api/libraries') return response([library])
+        if (path === '/api/collections') return response([parent, child, other])
+        if (missingTarget) return response({ detail: 'Item not found' }, 404)
+        return response({ ...item, libraryId: library.id })
+      }
+      const body = JSON.parse(opts.body)
+      writes.push({ path, body })
+      if (path.endsWith('/import')) return response({ ...item, already_exists: duplicate, status: duplicate ? 'read' : 'inbox' })
+      if (path.endsWith('/notes')) {
+        if (failNote) throw new Error('response lost')
+        return response({ id: 'note_1' }, 201)
+      }
+      if (body.action === 'add_tags' && failTags) return response({ succeededIds: [], failed: [{ id: item.id, detail: 'Concurrent edit' }] })
+      return response({ succeededIds: [item.id], failed: [] })
+    })
+    return writes
+  }
+
+  it('loads only the selected library’s nested collections and rejects a foreign collection before import', async () => {
+    const writes = mockApi()
+    handler = await load()
+    expect(await handler({ type: 'COLLECTIONS', libraryId: library.id })).toEqual([parent, child])
+    expect(fetch).toHaveBeenLastCalledWith('http://localhost:8000/api/collections?library_id=lib_1', expect.objectContaining({ method: 'GET' }))
+    await expect(handler({ ...capture, annotations: { collectionIds: [other.id] } })).rejects.toThrow('no longer available')
+    expect(writes).toEqual([])
+  })
+
+  it('applies optional additions to a new Inbox item and creates a separate escaped note', async () => {
+    const writes = mockApi()
+    handler = await load()
+    const result = await handler(capture)
+    expect(result).toMatchObject({ status: 'saved', itemStatus: 'inbox', annotationStatus: 'complete' })
+    expect(writes.map(write => write.path)).toEqual(['/api/papers/import', '/api/batch/items', '/api/batch/items', '/api/papers/p_1/notes'])
+    expect(writes[1].body).toEqual({ action: 'add_to_collection', collectionId: child.id, items: [{ id: item.id, itemType: 'paper' }], libraryId: library.id })
+    expect(writes[2].body).toMatchObject({ action: 'add_tags', tags: ['survey'] })
+    expect(writes[3].body).toEqual({ name: 'Capture note', type: 'file', content: '<p>Why &lt;this&gt; matters &amp; more</p>', clientRequestId: result.id })
+    expect(stored.recent[0]).not.toHaveProperty('annotations')
+    expect(stored.job.annotations.every(operation => operation.status === 'saved')).toBe(true)
+    expect(stored.job.annotations.at(-1)).not.toHaveProperty('value')
+  })
+
+  it('requires an explicit duplicate decision and rejects stale requests', async () => {
+    const writes = mockApi({ duplicate: true })
+    handler = await load()
+    const result = await handler(capture)
+    expect(result).toMatchObject({ status: 'duplicate', itemStatus: 'read', annotationStatus: 'awaiting_confirmation' })
+    expect(writes).toHaveLength(1)
+    await expect(handler({ type: 'APPLY_ANNOTATIONS', jobId: 'other' })).rejects.toThrow('no longer available')
+    await expect(handler(capture)).rejects.toThrow('previous item')
+    const applied = await handler({ type: 'APPLY_ANNOTATIONS', jobId: result.id })
+    expect(applied).toMatchObject({ status: 'duplicate', itemStatus: 'read', annotationStatus: 'complete' })
+    expect(writes).toHaveLength(4)
+  })
+
+  it('can skip duplicate annotations without any annotation writes', async () => {
+    const writes = mockApi({ duplicate: true })
+    handler = await load()
+    const result = await handler(capture)
+    const skipped = await handler({ type: 'DISMISS_ANNOTATIONS', jobId: result.id })
+    expect(skipped.annotationStatus).toBe('dismissed')
+    expect(skipped.annotations.every(operation => operation.status === 'skipped')).toBe(true)
+    expect(writes).toHaveLength(1)
+  })
+
+  it('reports partial success and retries only the failed annotations with the original note request ID', async () => {
+    const writes = mockApi({ failNote: true, failTags: true })
+    handler = await load()
+    const result = await handler(capture)
+    expect(result).toMatchObject({ status: 'saved', annotationStatus: 'partial' })
+    expect(result.annotations.map(operation => operation.status)).toEqual(['saved', 'failed', 'failed'])
+    expect(writes[3].body.clientRequestId).toBe(result.id)
+    const retries = mockApi()
+    handler = await load()
+    const retried = await handler({ type: 'RETRY_ANNOTATIONS', jobId: result.id })
+    expect(retried.annotationStatus).toBe('complete')
+    expect(retries).toEqual(writes.slice(2))
+  })
+
+  it('recovers a worker interruption after import without replaying writes automatically', async () => {
+    const writes = mockApi()
+    stored.job = { id: 'job', status: 'saved', annotationStatus: 'applying', annotations: [
+      { kind: 'tags', status: 'saved', value: ['survey'] }, { kind: 'note', status: 'pending', value: 'note' },
+    ] }
+    handler = await load()
+    const result = await handler({ type: 'GET_STATE' })
+    expect(result.job.annotationStatus).toBe('partial')
+    expect(result.job.annotations.map(operation => operation.status)).toEqual(['saved', 'failed'])
+    expect(writes).toEqual([])
+  })
+
+  it('recovers a completed annotation job if the worker stopped before recording the final status', async () => {
+    const writes = mockApi()
+    stored.job = { id: 'job', status: 'saved', annotationStatus: 'applying', annotations: [
+      { kind: 'tags', status: 'saved', value: ['survey'] }, { kind: 'note', status: 'saved' },
+    ] }
+    handler = await load()
+    expect((await handler({ type: 'GET_STATE' })).job.annotationStatus).toBe('complete')
+    expect(writes).toEqual([])
+  })
+
+  it('never writes annotations when the imported item is no longer accessible', async () => {
+    const writes = mockApi({ missingTarget: true })
+    handler = await load()
+    const result = await handler(capture)
+    expect(result).toMatchObject({ status: 'saved', annotationStatus: 'partial' })
+    expect(writes).toHaveLength(1)
+  })
+
+  it.each([
+    ['website', 'https://example.org/article', 'websites', 'website'],
+    ['github', 'https://github.com/owner/repo', 'github-repos', 'github_repo'],
+  ])('uses the correct annotation endpoints for %s items', async (mode, identifier, segment, itemType) => {
+    const writes = mockApi()
+    handler = await load()
+    const result = await handler({ ...capture, mode, identifier })
+    expect(result.annotationStatus).toBe('complete')
+    expect(writes[0].path).toBe(`/api/${segment}/import`)
+    expect(writes[1].body.items).toEqual([{ id: item.id, itemType }])
+    expect(writes[3].path).toBe(`/api/${segment}/${item.id}/notes`)
+  })
+
+  it('protects pending annotations from switching backend servers', async () => {
+    const writes = mockApi({ duplicate: true })
+    handler = await load()
+    await handler(capture)
+    await expect(handler({ type: 'CONNECT', settings: { backendUrl: 'https://other.example.org', frontendUrl: 'https://other.example.org' } })).rejects.toThrow('Resolve the pending annotations')
+    expect(stored.settings.backendUrl).toBe(DEFAULT_SETTINGS.backendUrl)
+    expect(writes).toHaveLength(1)
+  })
+})

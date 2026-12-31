@@ -97,7 +97,7 @@ def create_note(
 ) -> Note:
     now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
     note = Note(
-        id=f"note_{uuid.uuid4().hex[:8]}",
+        id=f"note_{data.client_request_id.hex if data.client_request_id else uuid.uuid4().hex[:8]}",
         paper_id=paper_id,
         website_id=website_id,
         github_repo_id=github_repo_id,
@@ -112,6 +112,15 @@ def create_note(
         updated_at=now,
     )
     row = {k: v for k, v in note.model_dump(by_alias=False).items() if v is not None}
+    if data.client_request_id:
+        # A retry after an interrupted response must not replace an existing note.
+        get_client().table(_TABLE).upsert(row, on_conflict='id', ignore_duplicates=True).execute()
+        existing = get_note(note.id)
+        if existing is None:
+            raise RuntimeError('Could not confirm note creation')
+        if any(getattr(existing, field) != getattr(note, field) for field in _SOURCE_FIELDS):
+            raise HTTPException(status_code=409, detail='This note request belongs to a different source')
+        return existing
     get_client().table(_TABLE).insert(row).execute()
     logger.info("Created note '%s' (paper=%s website=%s repo=%s library=%s project=%s experiment=%s)", data.name, paper_id, website_id, github_repo_id, library_id, project_id, experiment_id)
     return note

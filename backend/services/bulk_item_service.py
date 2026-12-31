@@ -3,7 +3,7 @@ import logging
 
 from fastapi import HTTPException
 
-from models.bulk_items import BulkItemFailure, BulkItemsRequest, BulkItemsResult, ItemCollections
+from models.bulk_items import BulkItemFailure, BulkItemsRequest, BulkItemsResult, ItemAnnotations
 from services.db import get_client
 
 logger = logging.getLogger(__name__)
@@ -27,25 +27,26 @@ def mutate_items(data: BulkItemsRequest) -> BulkItemsResult:
             continue
         succeeded: set[str] = set()
         try:
-            if data.action == 'add_to_collection':
-                query = db.table(table).select('id,collections').in_('id', ids)
+            if data.action in ('add_to_collection', 'add_tags'):
+                field = 'collections' if data.action == 'add_to_collection' else 'tags'
+                additions = [data.collection_id] if field == 'collections' else data.tags
+                query = db.table(table).select(f'id,{field}').in_('id', ids)
                 if data.library_id:
                     query = query.eq('library_id', data.library_id)
-                rows = [ItemCollections.model_validate(row) for row in query.execute().data]
-                groups: dict[tuple[str, ...], list[str]] = {}
+                rows = [ItemAnnotations.model_validate(row) for row in query.execute().data]
+                groups: dict[tuple[tuple[str, ...], tuple[str, ...]], list[str]] = {}
                 for row in rows:
-                    if data.collection_id in row.collections:
+                    previous = tuple(getattr(row, field))
+                    missing = tuple(value for value in additions if value not in previous)
+                    if not missing:
                         succeeded.add(row.id)
                     else:
-                        memberships = tuple([*row.collections, data.collection_id])
-                        groups.setdefault(memberships, []).append(row.id)
-                # Preserve each item's existing memberships; never upsert stale
-                # full records or overwrite unrelated metadata.
-                for memberships, group_ids in groups.items():
-                    query = db.table(table).update({'collections': list(memberships)}).in_('id', group_ids)
-                    # If another writer changed memberships after the read,
+                        groups.setdefault((previous, previous + missing), []).append(row.id)
+                for (previous, updated), group_ids in groups.items():
+                    query = db.table(table).update({field: list(updated)}).in_('id', group_ids)
+                    # If another writer changed the field after the read,
                     # report a conflict rather than erase that writer's change.
-                    query = query.eq('collections', json.dumps(list(memberships[:-1])))
+                    query = query.eq(field, json.dumps(list(previous)))
                     if data.library_id:
                         query = query.eq('library_id', data.library_id)
                     succeeded.update(row['id'] for row in query.execute().data)

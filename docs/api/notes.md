@@ -93,6 +93,7 @@ Request body (`NoteCreate`):
 - `type`: `"file"`, `"folder"`, or `"canvas"`. Folders have empty `content`.
 - `parentId`: ID of parent note (folder) for nested structure; `null` for root-level.
 - `content`: HTML string for files, a serialized JSON Canvas 1.0 object for canvases, or an empty string for folders.
+- Optional `clientRequestId` is a UUID for retrying note creation. Reuse the same UUID for the same intended note. If the original request succeeded, a retry returns the existing note and preserves any subsequent edits. Reusing it for a different source returns `409`.
 
 Returns the created Note at `201`.
 
