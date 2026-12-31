@@ -206,6 +206,16 @@ describe('capture annotations', () => {
     expect(writes).toEqual([])
   })
 
+  it('recovers a completed annotation job if the worker stopped before recording the final status', async () => {
+    const writes = mockApi()
+    stored.job = { id: 'job', status: 'saved', annotationStatus: 'applying', annotations: [
+      { kind: 'tags', status: 'saved', value: ['survey'] }, { kind: 'note', status: 'saved' },
+    ] }
+    handler = await load()
+    expect((await handler({ type: 'GET_STATE' })).job.annotationStatus).toBe('complete')
+    expect(writes).toEqual([])
+  })
+
   it('never writes annotations when the imported item is no longer accessible', async () => {
     const writes = mockApi({ missingTarget: true })
     handler = await load()

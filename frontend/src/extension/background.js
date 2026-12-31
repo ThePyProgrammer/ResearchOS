@@ -18,7 +18,8 @@ const ready = chrome.storage.local.get('job').then(async ({ job }) => {
     const annotations = job.annotations.map(operation => operation.status === 'saved' ? operation : {
       ...operation, status: 'failed', error: 'Annotation interrupted. Retry to confirm it was saved.',
     })
-    await chrome.storage.local.set({ job: { ...job, annotations, annotationStatus: 'partial' } })
+    const annotationStatus = annotations.some(operation => operation.status === 'failed') ? 'partial' : 'complete'
+    await chrome.storage.local.set({ job: { ...job, annotations, annotationStatus } })
   }
 })
 
